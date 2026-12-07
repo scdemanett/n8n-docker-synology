@@ -8,6 +8,7 @@ A Docker Compose setup for running n8n with PostgreSQL on Synology NAS, optimize
 - **Synology NAS optimized** with proper volume mapping
 - **Portainer compatible** with easy UI deployment
 - **PostgreSQL 17** database with health checks
+- **External task runners** (JavaScript and Python Code nodes) in a separate container
 - **HTTPS ready** with proper SSL cookie configuration
 - **Automatic restarts** and health monitoring
 
@@ -41,7 +42,8 @@ A Docker Compose setup for running n8n with PostgreSQL on Synology NAS, optimize
 4. **Edit `.env` file** with your values:
    - Update `POSTGRES_PASSWORD` with a strong password
    - Set `N8N_ENCRYPTION_KEY` to the generated key
-   - Configure `N8N_HOST` and `WEBHOOK_URL` with your domain
+   - Set `N8N_RUNNERS_AUTH_TOKEN` to a second generated key
+   - Configure `N8N_HOST` and `N8N_WEBHOOK_URL` with your domain
    - Adjust other settings as needed
 
 5. **Create data directories** (SSH into Synology):
@@ -58,7 +60,7 @@ A Docker Compose setup for running n8n with PostgreSQL on Synology NAS, optimize
 
 ### Option 2: Portainer (Recommended)
 
-1. **Generate encryption key**:
+1. **Generate encryption key and runners token** (run twice, one value for each):
    ```bash
    openssl rand -hex 32
    ```
@@ -89,8 +91,9 @@ All configuration is done via environment variables. See `env.example` for a com
 |----------------------|--------------------|--------------------------------------|
 | `POSTGRES_PASSWORD`  | Database password  | `your_secure_password_here`          |
 | `N8N_ENCRYPTION_KEY` | n8n encryption key | Generate with `openssl rand -hex 32` |
+| `N8N_RUNNERS_AUTH_TOKEN` | Shared secret for task runners | Generate with `openssl rand -hex 32` |
 | `N8N_HOST`           | Your domain name   | `n8n.yourname.synology.me`           |
-| `WEBHOOK_URL`        | Full webhook URL   | `https://n8n.yourname.synology.me`   |
+| `N8N_WEBHOOK_URL`    | Full webhook URL   | `https://n8n.yourname.synology.me`   |
 
 ### Optional Variables (with defaults)
 
@@ -104,6 +107,8 @@ All configuration is done via environment variables. See `env.example` for a com
 | `N8N_PROXY_HOPS`    | `0`                   | Set `1` behind a reverse proxy      |
 | `TIMEZONE`          | `America/New_York`    | System timezone                     |
 | `DATA_PATH`         | `/volume1/docker/n8n` | Data storage path                   |
+| `N8N_VERSION`       | `latest`              | Tag for both n8n and runners images |
+| `NODE_HEAP_SIZE_MB` | `1536`                | Node heap for n8n (below the 2G limit) |
 
 ### Portainer Environment Variables Setup
 
@@ -115,8 +120,9 @@ In Portainer's Stack interface, add these in the "Environment variables" section
 | `POSTGRES_USER`      | `n8ndbuser`                        | Database user                  |
 | `POSTGRES_PASSWORD`  | `your_secure_password`             | **Must be strong!**            |
 | `N8N_HOST`           | `n8n.yourname.synology.me`         | Your domain                    |
-| `WEBHOOK_URL`        | `https://n8n.yourname.synology.me` | Full URL                       |
+| `N8N_WEBHOOK_URL`    | `https://n8n.yourname.synology.me` | Full URL                       |
 | `N8N_ENCRYPTION_KEY` | `generated_key_from_openssl`       | **Required!**                  |
+| `N8N_RUNNERS_AUTH_TOKEN` | `generated_key_from_openssl`   | **Required!** (different value) |
 | `N8N_PROTOCOL`       | `https`                            | Or `http` for testing          |
 | `N8N_PORT`           | `5678`                             | External port                  |
 | `N8N_SECURE_COOKIE`  | `true`                             | Set `false` if not using HTTPS |
@@ -202,7 +208,7 @@ The simplest setup if n8n never needs to be reached from the internet. No certif
    |---------------------|-----------------------------|
    | `N8N_HOST`          | `192.168.1.10`              |
    | `N8N_PROTOCOL`      | `http`                      |
-   | `WEBHOOK_URL`       | `http://192.168.1.10:5678/` |
+   | `N8N_WEBHOOK_URL`   | `http://192.168.1.10:5678/` |
    | `N8N_SECURE_COOKIE` | `false`                     |
    | `N8N_PROXY_HOPS`    | `0`                         |
 
@@ -222,7 +228,7 @@ n8n itself only serves plain HTTP on port 5678. For HTTPS, let DSM terminate TLS
 2. **Control Panel → Security → Certificate → Settings**: assign a certificate covering the hostname (e.g. a `*.example.com` wildcard) to the new reverse proxy entry.
 3. Point DNS for the hostname at the NAS (a local DNS record on your router is enough for LAN-only access).
    - If port 443 is forwarded to the NAS for other services, anyone can still reach n8n by sending its hostname. Keep it LAN-only with **Reverse Proxy → Access Control Profile**: allow your LAN subnet (e.g. `192.168.1.0/24`), deny all, and attach the profile to the n8n entry.
-4. Stack variables: `N8N_HOST=n8n.example.com`, `N8N_PROTOCOL=https`, `WEBHOOK_URL=https://n8n.example.com/`, `N8N_SECURE_COOKIE=true`, `N8N_PROXY_HOPS=1`.
+4. Stack variables: `N8N_HOST=n8n.example.com`, `N8N_PROTOCOL=https`, `N8N_WEBHOOK_URL=https://n8n.example.com/`, `N8N_SECURE_COOKIE=true`, `N8N_PROXY_HOPS=1`.
 
 ## 🚨 Troubleshooting
 
@@ -235,12 +241,14 @@ n8n itself only serves plain HTTP on port 5678. For HTTPS, let DSM terminate TLS
 | **`ERR_SSL_PROTOCOL_ERROR`**   | n8n only speaks HTTP; `N8N_PROTOCOL=https` does not enable TLS. Use a reverse proxy (see above) or `http://` |
 | **Permission denied**          | Check directory permissions and ownership         |
 | **Port already in use**        | Change `N8N_PORT` to an available port            |
-| **Webhook not working**        | Verify `WEBHOOK_URL` and firewall settings        |
+| **Webhook not working**        | Verify `N8N_WEBHOOK_URL` and firewall settings    |
+| **`JavaScript heap out of memory`** | Raise `NODE_HEAP_SIZE_MB` (and the n8n memory limit with it). If it keeps growing, prune execution data |
+| **Code node: task runner not connecting** | `N8N_RUNNERS_AUTH_TOKEN` must be set, and `N8N_VERSION` must be the same for both images |
 | **Container won't start**      | Check logs: `docker-compose logs` or in Portainer |
 
 ### Health Checks
 
-Both containers include health checks:
+The database and n8n containers include health checks:
 - **PostgreSQL**: Uses `pg_isready` command
 - **n8n**: Checks port 5678 availability
 
@@ -271,6 +279,14 @@ docker-compose logs -f db       # Database only
    docker-compose up -d
    ```
 3. **In Portainer**: Redeploy the stack
+
+### Upgrading from an older version of this stack
+
+Newer n8n releases deprecate some variables and need more memory. When you update the stack:
+
+1. Rename the stack variable `WEBHOOK_URL` to `N8N_WEBHOOK_URL` (same value).
+2. Add `N8N_RUNNERS_AUTH_TOKEN` (generate with `openssl rand -hex 32`).
+3. Paste the new `docker-compose.yml` and redeploy. This adds an `n8n-runners` container that runs Code nodes, Python included, and sets an explicit Node heap size so n8n doesn't crash with `JavaScript heap out of memory`.
 
 ### Updating PostgreSQL
 
