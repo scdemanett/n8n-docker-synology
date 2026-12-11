@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in this Synology n8n stack isn't working
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the Troubleshooting section of the README first. Never paste passwords, `N8N_ENCRYPTION_KEY` or `N8N_RUNNERS_AUTH_TOKEN`.
+  - type: dropdown
+    id: deploy
+    attributes:
+      label: How did you deploy?
+      options:
+        - Portainer stack
+        - Container Manager project
+        - docker compose over SSH
+    validations:
+      required: true
+  - type: input
+    id: nas
+    attributes:
+      label: NAS model and DSM version
+      placeholder: DS923+, DSM 7.2.2
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: N8N_VERSION
+      placeholder: latest
+  - type: dropdown
+    id: access
+    attributes:
+      label: Access setup
+      options:
+        - LAN-only over HTTP
+        - HTTPS via Synology reverse proxy
+        - Other reverse proxy
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: From Portainer / Container Manager, or `docker compose logs n8n`. Remove any secrets.
+      render: text

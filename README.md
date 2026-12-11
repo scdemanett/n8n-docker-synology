@@ -1,6 +1,28 @@
-# n8n Docker Setup for Synology NAS
+# n8n on Synology NAS: Docker Compose with PostgreSQL and Task Runners
 
-A Docker Compose setup for running n8n with PostgreSQL on Synology NAS, optimized for security and ease of deployment via Portainer.
+[![n8n](https://img.shields.io/badge/n8n-self--hosted-EA4B71?logo=n8n&logoColor=white)](https://n8n.io/)
+[![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![Synology DSM](https://img.shields.io/badge/Synology-DSM%207-B5B5B6?logo=synology&logoColor=white)](https://www.synology.com/dsm)
+[![Portainer](https://img.shields.io/badge/Portainer-stack-13BEF9?logo=portainer&logoColor=white)](https://www.portainer.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/scdemanett/n8n-docker-synology?style=flat&logo=github)](https://github.com/scdemanett/n8n-docker-synology/stargazers)
+
+A ready-to-deploy **Docker Compose stack for self-hosting [n8n](https://n8n.io/) on a Synology NAS**, with a **PostgreSQL 17** database and **external task runners** for JavaScript and Python Code nodes. Deploy it as a **Portainer stack**, a **Synology Container Manager project** (DSM 7.2+), or with plain `docker compose` over SSH.
+
+n8n is an open-source, self-hostable workflow automation tool (an alternative to Zapier and Make). Running it on your own NAS keeps your workflows, credentials and data at home, with no per-execution fees.
+
+## 📑 Contents
+
+- [Features](#-features)
+- [Prerequisites](#-prerequisites)
+- [Quick Start](#-quick-start) (Docker Compose, Portainer, Container Manager)
+- [Environment Variables](#-environment-variables)
+- [LAN-Only (HTTP, No Domain)](#-lan-only-http-no-domain)
+- [HTTPS via Synology Reverse Proxy](#-https-via-synology-reverse-proxy)
+- [Troubleshooting](#-troubleshooting)
+- [Updates](#-updates)
+- [FAQ](#-faq)
 
 ## 🚀 Features
 
@@ -14,7 +36,8 @@ A Docker Compose setup for running n8n with PostgreSQL on Synology NAS, optimize
 
 ## 📋 Prerequisites
 
-- Synology NAS with Docker installed
+- Synology NAS that runs **Container Manager** (DSM 7.2+) or the older **Docker** package (DSM 7.0/7.1), on an x86-64 or ARM64 CPU
+- At least 4 GB of RAM recommended (the stack's memory limits add up to about 3.5 GB)
 - SSH access to your Synology NAS
 - Domain name configured (for HTTPS setup)
 - OpenSSL for key generation
@@ -25,7 +48,7 @@ A Docker Compose setup for running n8n with PostgreSQL on Synology NAS, optimize
 
 1. **Clone this repository** or download the files:
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/scdemanett/n8n-docker-synology.git
    cd n8n-docker-synology
    ```
 
@@ -80,6 +103,12 @@ A Docker Compose setup for running n8n with PostgreSQL on Synology NAS, optimize
    - Click **Deploy the stack**
 
 > **Note:** Change variables on the **stack** (Stacks → your stack → Editor → Environment variables → Update the stack), not on the container. Container-level edits are overwritten on the next stack redeploy.
+
+### Option 3: Synology Container Manager (DSM 7.2+)
+
+1. Create the data directories as in Option 2, plus a project folder such as `/volume1/docker/n8n/project`.
+2. Copy `docker-compose.yml` into the project folder, and copy `env.example` there as `.env` with your values filled in (Container Manager reads `.env` from the project folder).
+3. In **Container Manager → Project → Create**, name the project `n8n`, set **Path** to the project folder, choose **Use existing docker-compose.yml**, and finish the wizard.
 
 ## 🔧 Environment Variables
 
@@ -298,6 +327,8 @@ Newer n8n releases deprecate some variables and need more memory. When you updat
 - **env.example**: Environment variables template  
 - **README.md**: This comprehensive guide
 - **.gitignore**: Protects sensitive files
+- **.github/ISSUE_TEMPLATE/**: Bug report form for this stack
+- **LICENSE**: MIT
 
 ## 🤝 Portainer Benefits
 
@@ -307,10 +338,32 @@ Newer n8n releases deprecate some variables and need more memory. When you updat
 - **User-friendly**: No command line required
 - **Multi-environment**: Reuse configurations across environments
 
+## ❓ FAQ
+
+### Can I run n8n on a Synology NAS?
+
+Yes. Any Synology model that runs Container Manager (or the older Docker package) on an x86-64 or ARM64 CPU can run this stack. The n8n, runners and PostgreSQL images are published for both architectures.
+
+### Why PostgreSQL instead of the default SQLite?
+
+PostgreSQL handles concurrent executions and large execution histories better, and it is the database n8n recommends for production. Its data lives in `${DATA_PATH}/db`, separate from n8n's own files.
+
+### What are the n8n task runners for?
+
+Recent n8n versions run Code node scripts (JavaScript and Python) in a separate runner process. This stack runs them in their own `n8n-runners` container, so a misbehaving script can't take down the main n8n process.
+
+### Do I need a domain name or HTTPS?
+
+No. For home use you can run [LAN-only over HTTP](#-lan-only-http-no-domain). You need a public HTTPS URL only when outside services (GitHub, Stripe, Telegram, etc.) must reach your webhooks; see [HTTPS via Synology Reverse Proxy](#-https-via-synology-reverse-proxy).
+
+### How do I back up n8n on Synology?
+
+Back up the whole `DATA_PATH` folder (default `/volume1/docker/n8n`), for example with Hyper Backup, and keep your `N8N_ENCRYPTION_KEY` somewhere safe. Without that key, saved credentials can't be decrypted after a restore. Stop the stack first, or use `pg_dump`, for a consistent database copy.
+
 ## 📞 Support
 
-For issues specific to this setup, check the troubleshooting section above. For n8n-specific questions, refer to the [official n8n documentation](https://docs.n8n.io/).
+For issues specific to this setup, check the troubleshooting section above, then [open an issue](https://github.com/scdemanett/n8n-docker-synology/issues). If this stack saved you time, a ⭐ helps other Synology users find it. For n8n-specific questions, refer to the [official n8n documentation](https://docs.n8n.io/).
 
 ## 📄 License
 
-This configuration is provided as-is for educational and production use. 
+Released under the [MIT License](LICENSE). n8n itself is distributed under its own [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/). 

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: n8n community forum
+    url: https://community.n8n.io/
+    about: Questions about building workflows or n8n itself (not this Synology stack)
+  - name: n8n documentation
+    url: https://docs.n8n.io/
+    about: Official n8n docs
